@@ -1,0 +1,146 @@
+{
+  "info": {
+    "name": "Atelier API Gateway",
+    "description": "Tests des routes dynamiques, des routes de documentation et du Swagger agrégé de la gateway.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:8080",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Candidat - liste via Gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{gateway}}/candidat",
+          "host": ["{{gateway}}"],
+          "path": ["candidat"]
+        },
+        "description": "Route /candidat/** réécrite vers /api/candidates sur lb://candidat"
+      }
+    },
+    {
+      "name": "Job - liste via Gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{gateway}}/jobs",
+          "host": ["{{gateway}}"],
+          "path": ["jobs"]
+        },
+        "description": "Route /jobs/** réécrite vers /api/jobs sur lb://job"
+      }
+    },
+    {
+      "name": "Candidat - OpenAPI via Gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{gateway}}/candidat-docs/v3/api-docs",
+          "host": ["{{gateway}}"],
+          "path": ["candidat-docs", "v3", "api-docs"]
+        },
+        "description": "Route dédiée réécrite vers /v3/api-docs sur lb://candidat"
+      }
+    },
+    {
+      "name": "Job - OpenAPI via Gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{gateway}}/job-docs/v3/api-docs",
+          "host": ["{{gateway}}"],
+          "path": ["job-docs", "v3", "api-docs"]
+        },
+        "description": "Route dédiée réécrite vers /v3/api-docs sur lb://job"
+      }
+    },
+    {
+      "name": "Gateway - Swagger UI agrégé",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{gateway}}/swagger-ui.html",
+          "host": ["{{gateway}}"],
+          "path": ["swagger-ui.html"]
+        },
+        "description": "Portail Swagger de la gateway avec les listes Candidat et Job"
+      }
+    }
+  ]
+}
