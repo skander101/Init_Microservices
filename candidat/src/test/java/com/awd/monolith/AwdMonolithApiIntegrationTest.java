@@ -28,7 +28,7 @@ class AwdMonolithApiIntegrationTest {
 
     // ---------- helpers ----------
 
-    private long post(String url, String body) throws Exception {
+    private long postJson(String url, String body) throws Exception {
         String json = mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -36,15 +36,15 @@ class AwdMonolithApiIntegrationTest {
     }
 
     private long candidate(String email) throws Exception {
-        return post("/api/candidates", """
+        return postJson("/api/candidates", """
                 {"firstname":"Badia","lastname":"Abouhdid","email":"%s",
                  "address":{"street":"Avenue Habib Bourguiba","houseNumber":"12","zipCode":"1001"}}
                 """.formatted(email));
     }
 
     private long job(String name, boolean available) throws Exception {
-        long cat = post("/api/categories", "{\"name\":\"Cat " + name + "\"}");
-        return post("/api/jobs", """
+        long cat = postJson("/api/categories", "{\"name\":\"Cat " + name + "\"}");
+        return postJson("/api/jobs", """
                 {"name":"%s","description":"d","available":%s,"date":"2026-09-01","categoryId":%d}
                 """.formatted(name, available, cat));
     }
@@ -76,7 +76,7 @@ class AwdMonolithApiIntegrationTest {
     void applyToJobAndReadIt() throws Exception {
         long c = candidate("a@example.com");
         long j = job("Java Dev", true);
-        long id = post("/api/applications", application(c, j));
+        long id = postJson("/api/applications", application(c, j));
 
         mvc.perform(get("/api/applications/" + id))
                 .andExpect(status().isOk())
@@ -104,7 +104,7 @@ class AwdMonolithApiIntegrationTest {
         long open = job("Open", true);
         long closed = job("Closed", false);
 
-        post("/api/applications", application(c, open));
+        postJson("/api/applications", application(c, open));
         mvc.perform(post("/api/applications").contentType(MediaType.APPLICATION_JSON).content(application(c, open)))
                 .andExpect(status().isConflict());
         mvc.perform(post("/api/applications").contentType(MediaType.APPLICATION_JSON).content(application(c, closed)))
@@ -130,9 +130,9 @@ class AwdMonolithApiIntegrationTest {
         long c2 = candidate("b@example.com");
         long j1 = job("Java Dev", true);
         long j2 = job("Angular Dev", true);
-        post("/api/applications", application(c1, j1));
-        post("/api/applications", application(c1, j2));
-        post("/api/applications", application(c2, j1));
+        postJson("/api/applications", application(c1, j1));
+        postJson("/api/applications", application(c1, j2));
+        postJson("/api/applications", application(c2, j1));
 
         mvc.perform(get("/api/applications")).andExpect(jsonPath("$.length()").value(3));
         mvc.perform(get("/api/applications?candidateId=" + c1)).andExpect(jsonPath("$.length()").value(2));
@@ -145,7 +145,7 @@ class AwdMonolithApiIntegrationTest {
     void updateAndDeleteApplication() throws Exception {
         long c = candidate("a@example.com");
         long j = job("Java Dev", true);
-        long id = post("/api/applications", application(c, j));
+        long id = postJson("/api/applications", application(c, j));
 
         mvc.perform(put("/api/applications/" + id).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"motivation\":\"New text\",\"applicationDate\":\"2026-09-21\"}"))
@@ -161,7 +161,7 @@ class AwdMonolithApiIntegrationTest {
     void candidateOrJobWithApplicationsCannotBeDeleted() throws Exception {
         long c = candidate("a@example.com");
         long j = job("Java Dev", true);
-        long id = post("/api/applications", application(c, j));
+        long id = postJson("/api/applications", application(c, j));
 
         mvc.perform(delete("/api/candidates/" + c)).andExpect(status().isConflict());
         mvc.perform(delete("/api/jobs/" + j)).andExpect(status().isConflict());
