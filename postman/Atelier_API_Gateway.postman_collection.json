@@ -32,8 +32,12 @@
         "header": [],
         "url": {
           "raw": "{{gateway}}/candidat",
-          "host": ["{{gateway}}"],
-          "path": ["candidat"]
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "candidat"
+          ]
         },
         "description": "Route /candidat/** réécrite vers /api/candidates sur lb://candidat"
       }
@@ -58,8 +62,12 @@
         "header": [],
         "url": {
           "raw": "{{gateway}}/jobs",
-          "host": ["{{gateway}}"],
-          "path": ["jobs"]
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "jobs"
+          ]
         },
         "description": "Route /jobs/** réécrite vers /api/jobs sur lb://job"
       }
@@ -84,8 +92,14 @@
         "header": [],
         "url": {
           "raw": "{{gateway}}/candidat-docs/v3/api-docs",
-          "host": ["{{gateway}}"],
-          "path": ["candidat-docs", "v3", "api-docs"]
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "candidat-docs",
+            "v3",
+            "api-docs"
+          ]
         },
         "description": "Route dédiée réécrite vers /v3/api-docs sur lb://candidat"
       }
@@ -110,8 +124,14 @@
         "header": [],
         "url": {
           "raw": "{{gateway}}/job-docs/v3/api-docs",
-          "host": ["{{gateway}}"],
-          "path": ["job-docs", "v3", "api-docs"]
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "job-docs",
+            "v3",
+            "api-docs"
+          ]
         },
         "description": "Route dédiée réécrite vers /v3/api-docs sur lb://job"
       }
@@ -136,11 +156,212 @@
         "header": [],
         "url": {
           "raw": "{{gateway}}/swagger-ui.html",
-          "host": ["{{gateway}}"],
-          "path": ["swagger-ui.html"]
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "swagger-ui.html"
+          ]
         },
         "description": "Portail Swagger de la gateway avec les listes Candidat et Job"
       }
+    },
+    {
+      "name": "candidature",
+      "item": [
+        {
+          "name": "Demo - get candidate via Feign",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:18080/mic3/candidature/candidat/1",
+              "host": [
+                "localhost"
+              ],
+              "port": "18080",
+              "path": [
+                "mic3",
+                "candidature",
+                "candidat",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create application (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"candidateId\": 1,\n  \"jobId\": 1,\n  \"motivation\": \"Motivated candidate\",\n  \"applicationDate\": \"2026-04-06\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:18080/mic3/candidature/applications",
+              "host": [
+                "localhost"
+              ],
+              "port": "18080",
+              "path": [
+                "mic3",
+                "candidature",
+                "applications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List applications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:18080/mic3/candidature/applications",
+              "host": [
+                "localhost"
+              ],
+              "port": "18080",
+              "path": [
+                "mic3",
+                "candidature",
+                "applications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get application by id (enriched)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:18080/mic3/candidature/applications/1",
+              "host": [
+                "localhost"
+              ],
+              "port": "18080",
+              "path": [
+                "mic3",
+                "candidature",
+                "applications",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update application",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivation\": \"Updated motivation\",\n  \"applicationDate\": \"2026-04-06\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:18080/mic3/candidature/applications/1",
+              "host": [
+                "localhost"
+              ],
+              "port": "18080",
+              "path": [
+                "mic3",
+                "candidature",
+                "applications",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete application",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:18080/mic3/candidature/applications/1",
+              "host": [
+                "localhost"
+              ],
+              "port": "18080",
+              "path": [
+                "mic3",
+                "candidature",
+                "applications",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Duplicate application (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"candidateId\": 1,\n  \"jobId\": 1,\n  \"motivation\": \"Duplicate\",\n  \"applicationDate\": \"2026-04-06\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:18080/mic3/candidature/applications",
+              "host": [
+                "localhost"
+              ],
+              "port": "18080",
+              "path": [
+                "mic3",
+                "candidature",
+                "applications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Unknown candidate (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"candidateId\": 99999,\n  \"jobId\": 1,\n  \"motivation\": \"Unknown candidate\",\n  \"applicationDate\": \"2026-04-06\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:18080/mic3/candidature/applications",
+              "host": [
+                "localhost"
+              ],
+              "port": "18080",
+              "path": [
+                "mic3",
+                "candidature",
+                "applications"
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }
