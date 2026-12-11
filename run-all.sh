@@ -78,12 +78,19 @@ start_all() {
     echo "  npm not found; skipping meeting"
   fi
 
-  if command -v uvicorn >/dev/null 2>&1; then
+  if [ -x "$ROOT/notification/.venv/bin/uvicorn" ]; then
+    start_one notification bash -lc "cd '$ROOT/notification' && PORT=8084 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8084"
+  elif command -v uvicorn >/dev/null 2>&1; then
     start_one notification bash -lc "cd '$ROOT/notification' && PORT=8084 uvicorn app.main:app --host 0.0.0.0 --port 8084"
-  elif command -v python3 >/dev/null 2>&1; then
+  elif python3 -c "import uvicorn" >/dev/null 2>&1; then
     start_one notification bash -lc "cd '$ROOT/notification' && PORT=8084 python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8084"
   else
-    echo "  uvicorn/python not found; skipping notification"
+    echo "  notification: uvicorn not found, creating .venv and installing deps..."
+    if (cd "$ROOT/notification" && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt >"$LOG_DIR/notification-install.log" 2>&1); then
+      start_one notification bash -lc "cd '$ROOT/notification' && PORT=8084 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8084"
+    else
+      echo "  notification skipped (see $LOG_DIR/notification-install.log)"
+    fi
   fi
 
   echo "== status =="
