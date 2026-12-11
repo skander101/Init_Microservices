@@ -16,11 +16,13 @@ PORT = int(os.getenv("PORT", "8084"))
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    eureka_server = os.getenv("EUREKA_SERVER", "http://localhost:8761/eureka")
+    instance_host = os.getenv("INSTANCE_HOST", "localhost")
     await eureka_client.init_async(
-        eureka_server="http://localhost:8761/eureka",
+        eureka_server=eureka_server,
         app_name="NOTIFICATION",
         instance_port=PORT,
-        instance_host="localhost",
+        instance_host=instance_host,
         instance_id=f"notification:{PORT}",
     )
     yield

@@ -2,43 +2,68 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LOG_DIR="$ROOT/.logs"
-PID_DIR="$ROOT/.pids"
-mkdir -p "$LOG_DIR" "$PID_DIR"
+NETWORK="ms-net"
+
+SERVICES=(
+  eureka-server
+  candidat
+  job
+  candidature
+  gateway
+  meeting
+  notification
+)
+
+ALL_CONTAINERS=(
+  rabbitmq
+  mysql-ms
+  eureka-server
+  candidat
+  job
+  candidature
+  gateway
+  meeting
+  notification
+)
 
 usage() {
-  echo "Usage: $0 {start|stop|status|logs}"
+  echo "Usage: $0 {start|stop|status|logs [service]|build}"
+}
+
+ensure_network() {
+  if ! docker network inspect "$NETWORK" >/dev/null 2>&1; then
+    echo "creating network $NETWORK..."
+    docker network create "$NETWORK" >/dev/null
+  fi
+}
+
+container_exists() {
+  docker container inspect "$1" >/dev/null 2>&1
 }
 
 is_running() {
-  local name="$1" pidfile="$PID_DIR/$name.pid"
-  [[ -f "$pidfile" ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null
+  [[ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null || echo false)" == "true" ]]
 }
 
-start_one() {
-  local name="$1"; shift
+ensure_container() {
+  local name="$1"
+  shift
   if is_running "$name"; then
-    echo "$name already running (pid $(cat "$PID_DIR/$name.pid"))"
+    echo "  $name already running"
     return 0
   fi
-  echo "starting $name..."
-  (
-    cd "$ROOT"
-    nohup "$@" >"$LOG_DIR/$name.log" 2>&1 &
-    echo $! >"$PID_DIR/$name.pid"
-  )
-  sleep 1
-  if is_running "$name"; then
-    echo "  $name pid $(cat "$PID_DIR/$name.pid")"
+  if container_exists "$name"; then
+    echo "  starting existing container $name..."
+    docker start "$name" >/dev/null
   else
-    echo "  $name FAILED (see $LOG_DIR/$name.log)" >&2
-    return 1
+    echo "  creating & starting $name..."
+    docker run -d --name "$name" --network "$NETWORK" "$@" >/dev/null
   fi
 }
 
 wait_http() {
   local name="$1" url="$2" tries="${3:-30}"
-  for i in $(seq 1 "$tries"); do
+  for _ in $(seq 1 "$tries"); do
     if curl -sf "$url" >/dev/null 2>&1; then
       echo "  $name ready: $url"
       return 0
@@ -49,88 +74,110 @@ wait_http() {
   return 0
 }
 
+wait_mysql() {
+  local tries="${1:-30}"
+  for _ in $(seq 1 "$tries"); do
+    if docker exec mysql-ms mysqladmin ping -h localhost --silent >/dev/null 2>&1; then
+      echo "  mysql-ms ready"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "  mysql-ms not ready after wait (continuing)" >&2
+  return 0
+}
+
+build_all() {
+  for name in "${SERVICES[@]}"; do
+    echo "building $name:v1.0..."
+    docker build -t "$name:v1.0" "$ROOT/$name"
+  done
+}
+
 start_all() {
-  echo "== deps (docker) =="
-  if command -v docker >/dev/null 2>&1; then
-    docker compose -f "$ROOT/docker-compose.rabbitmq.yml" up -d || echo "  rabbitmq compose skipped (docker error)"
-  else
-    echo "  docker not found; skipping rabbitmq"
-  fi
+  ensure_network
+
+  echo "== infra (docker) =="
+  ensure_container rabbitmq \
+    -p 5672:5672 -p 15672:15672 \
+    -e RABBITMQ_DEFAULT_USER=guest \
+    -e RABBITMQ_DEFAULT_PASS=guest \
+    -v eureka-lab_rabbitmq_data:/var/lib/rabbitmq \
+    rabbitmq:3-management
+
+  ensure_container mysql-ms \
+    -p 3307:3306 \
+    -e MYSQL_ALLOW_EMPTY_PASSWORD=yes \
+    mysql:8.0
+  wait_mysql 30
 
   echo "== eureka =="
-  start_one eureka-server java -jar "$ROOT/eureka-server/target/eureka-server-0.0.1-SNAPSHOT.jar"
+  ensure_container eureka-server \
+    -p 8761:8761 \
+    eureka-server:v1.0
   wait_http eureka-server http://localhost:8761/actuator/health 30
 
-  echo "== core services =="
-  start_one candidat java -jar "$ROOT/candidat/target/microservice_candidat-0.0.1-SNAPSHOT.jar"
-  start_one job java -jar "$ROOT/job/target/microservice_job-0.0.1-SNAPSHOT.jar"
-  start_one candidature java -jar "$ROOT/candidature/target/canditature-0.0.1-SNAPSHOT.jar"
-  start_one gateway java -jar "$ROOT/gateway/target/gateway-0.0.1-SNAPSHOT.jar"
+  echo "== microservices =="
+  ensure_container candidat \
+    -p 8081:8081 \
+    -e EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka \
+    -e "SPRING_DATASOURCE_URL=jdbc:mysql://mysql-ms:3306/candidat?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC" \
+    -e SPRING_DATASOURCE_USERNAME=root \
+    -e SPRING_DATASOURCE_PASSWORD= \
+    -e SPRING_RABBITMQ_HOST=rabbitmq \
+    candidat:v1.0
 
-  echo "== node/python services =="
-  if command -v npm >/dev/null 2>&1; then
-    if [ ! -d "$ROOT/meeting/node_modules" ]; then
-      echo "  installing meeting deps..."
-      (cd "$ROOT/meeting" && npm ci --omit=dev >/dev/null 2>&1 || npm install --omit=dev >/dev/null 2>&1) || true
-    fi
-    start_one meeting bash -lc "cd '$ROOT/meeting' && PORT=8083 node src/server.js"
-  else
-    echo "  npm not found; skipping meeting"
-  fi
+  ensure_container job \
+    -p 8082:8082 \
+    -e EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka \
+    -e "SPRING_DATASOURCE_URL=jdbc:mysql://mysql-ms:3306/jobs?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC" \
+    -e SPRING_DATASOURCE_USERNAME=root \
+    -e SPRING_DATASOURCE_PASSWORD= \
+    -e SPRING_RABBITMQ_HOST=rabbitmq \
+    job:v1.0
 
-  if [ -x "$ROOT/notification/.venv/bin/uvicorn" ]; then
-    start_one notification bash -lc "cd '$ROOT/notification' && PORT=8084 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8084"
-  elif command -v uvicorn >/dev/null 2>&1; then
-    start_one notification bash -lc "cd '$ROOT/notification' && PORT=8084 uvicorn app.main:app --host 0.0.0.0 --port 8084"
-  elif python3 -c "import uvicorn" >/dev/null 2>&1; then
-    start_one notification bash -lc "cd '$ROOT/notification' && PORT=8084 python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8084"
-  else
-    echo "  notification: uvicorn not found, creating .venv and installing deps..."
-    if (cd "$ROOT/notification" && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt >"$LOG_DIR/notification-install.log" 2>&1); then
-      start_one notification bash -lc "cd '$ROOT/notification' && PORT=8084 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8084"
-    else
-      echo "  notification skipped (see $LOG_DIR/notification-install.log)"
-    fi
-  fi
+  ensure_container candidature \
+    -p 8085:8085 \
+    -e EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka \
+    candidature:v1.0
+
+  ensure_container gateway \
+    -p 18080:18080 \
+    -e EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka \
+    gateway:v1.0
+
+  ensure_container meeting \
+    -p 8083:8083 \
+    meeting:v1.0
+
+  ensure_container notification \
+    -p 8084:8084 \
+    -e EUREKA_SERVER=http://eureka-server:8761/eureka \
+    -e INSTANCE_HOST=notification \
+    notification:v1.0
 
   echo "== status =="
   status_all
-  echo
-  echo "Logs: $LOG_DIR/<service>.log   Stop: $0 stop"
-}
-
-stop_one() {
-  local name="$1" pidfile="$PID_DIR/$name.pid"
-  if is_running "$name"; then
-    local pid
-    pid="$(cat "$pidfile")"
-    echo "stopping $name (pid $pid)..."
-    kill "$pid" 2>/dev/null || true
-    for i in $(seq 1 10); do
-      kill -0 "$pid" 2>/dev/null || break
-      sleep 1
-    done
-    kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null || true
-  fi
-  rm -f "$pidfile"
 }
 
 stop_all() {
-  for name in gateway candidature job candidat meeting notification eureka-server; do
-    stop_one "$name"
+  for name in gateway candidature job candidat meeting notification eureka-server mysql-ms rabbitmq; do
+    if is_running "$name"; then
+      echo "stopping $name..."
+      docker stop "$name" >/dev/null
+    fi
   done
-  if command -v docker >/dev/null 2>&1; then
-    docker compose -f "$ROOT/docker-compose.rabbitmq.yml" down >/dev/null 2>&1 || true
-  fi
   echo "stopped."
 }
 
 status_all() {
-  for name in eureka-server candidat job candidature gateway meeting notification; do
+  for name in "${ALL_CONTAINERS[@]}"; do
     if is_running "$name"; then
-      printf "  %-14s running (pid %s)\n" "$name" "$(cat "$PID_DIR/$name.pid")"
-    else
+      printf "  %-14s running\n" "$name"
+    elif container_exists "$name"; then
       printf "  %-14s stopped\n" "$name"
+    else
+      printf "  %-14s not created\n" "$name"
     fi
   done
 }
@@ -138,9 +185,14 @@ status_all() {
 logs_all() {
   local name="${2:-}"
   if [[ -n "$name" ]]; then
-    tail -n 80 -f "$LOG_DIR/$name.log"
+    docker logs -f --tail 80 "$name"
   else
-    tail -n 40 "$LOG_DIR"/*.log 2>/dev/null || echo "no logs yet"
+    for c in "${ALL_CONTAINERS[@]}"; do
+      if container_exists "$c"; then
+        echo "=== $c ==="
+        docker logs --tail 20 "$c" 2>&1 || true
+      fi
+    done
   fi
 }
 
@@ -149,5 +201,6 @@ case "${1:-}" in
   stop) stop_all ;;
   status) status_all ;;
   logs) logs_all "$@" ;;
+  build) build_all ;;
   *) usage; exit 1 ;;
 esac
