@@ -24,7 +24,9 @@ public class OpenApiConfig {
                                 "job management and candidature management in one Spring Boot application " +
                                 "with one MySQL database. Starting point before the migration to microservices.")
                         .contact(new Contact().name("Badia Abouhdid")))
-                .servers(List.of(new Server().url("http://localhost:18080").description("API Gateway")));
+                .servers(List.of(
+                        new Server().url("http://localhost:" + port).description("Local"),
+                        new Server().url("http://localhost:18080").description("API Gateway")));
     }
 
     // One group per business module: they are the future microservices.
